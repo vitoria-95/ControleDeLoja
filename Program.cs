@@ -1,5 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.IO;
 
 namespace ControleDeLoja
 {
@@ -10,6 +13,8 @@ namespace ControleDeLoja
     }
 
     // Classe Base
+    [JsonDerivedType(typeof(Eletronico), typeDiscriminator: "eletronico")]
+    [JsonDerivedType(typeof(Vestuario), typeDiscriminator: "vestuario")]
     public abstract class Produto
     {
         public int Id { get; set; }
@@ -64,16 +69,37 @@ namespace ControleDeLoja
         }
     }
 
+    // Classe auxiliar para serialização
+    public class DadosLoja
+    {
+        public int ProximoId { get; set; }
+        public List<Produto> Produtos { get; set; } = new();
+    }
+
     // Classe para gerenciar a lista
     public class CadastroLoja
     {
+        private const string ArquivoJson = "estoque.json";
+        private static readonly JsonSerializerOptions JsonOptions = new()
+        {
+            WriteIndented = true
+        };
+
+        private int _proximoId;
+
         // Uso do List solicitado
         public List<Produto> listaProdutos = new List<Produto>();
 
+        public CadastroLoja()
+        {
+            CarregarDados();
+        }
+
         public void Adicionar(Produto p)
         {
+            p.Id = _proximoId++;
             listaProdutos.Add(p);
-            Console.WriteLine("Produto cadastrado!");
+            SalvarDados();
         }
 
         public void ListarTudo()
@@ -84,6 +110,43 @@ namespace ControleDeLoja
                 p.MostrarDados(); // Polimorfismo
             }
         }
+
+        public void SalvarDados()
+        {
+            var dados = new DadosLoja
+            {
+                ProximoId = _proximoId,
+                Produtos = listaProdutos
+            };
+            string json = JsonSerializer.Serialize(dados, JsonOptions);
+            File.WriteAllText(ArquivoJson, json);
+        }
+
+        private void CarregarDados()
+        {
+            if (File.Exists(ArquivoJson))
+            {
+                try
+                {
+                    string json = File.ReadAllText(ArquivoJson);
+                    var dados = JsonSerializer.Deserialize<DadosLoja>(json);
+                    if (dados != null)
+                    {
+                        _proximoId = dados.ProximoId;
+                        listaProdutos = dados.Produtos;
+                        return;
+                    }
+                }
+                catch
+                {
+                    Console.WriteLine("[AVISO] Arquivo de dados corrompido. Iniciando do zero.");
+                }
+            }
+
+            _proximoId = 1;
+            Adicionar(new Eletronico(0, "Notebook Dell", 3500.00, 12));
+            Adicionar(new Vestuario(0, "Camisa Algodão", 79.90, "M"));
+        }
     }
 
     internal class Program
@@ -91,10 +154,6 @@ namespace ControleDeLoja
         static void Main(string[] args)
         {
             CadastroLoja sistema = new CadastroLoja();
-
-            // Dados iniciais para o teste rodar mais rápido
-            sistema.Adicionar(new Eletronico(101, "Notebook Dell", 3500.00, 12));
-            sistema.Adicionar(new Vestuario(102, "Camisa Algodão", 79.90, "M"));
 
             int opcao = 0;
 
@@ -110,16 +169,13 @@ namespace ControleDeLoja
                 try
                 {
                     string? v = Console.ReadLine();
-                    string entradaOpcao = v;
-                    opcao = int.Parse(entradaOpcao ?? "0");
+                    opcao = int.Parse(v ?? "0");
 
                     if (opcao == 1)
                     {
                         Console.Write("Tipo (1-Eletronico / 2-Vestuario): ");
                         int tipo = int.Parse(Console.ReadLine() ?? "0");
 
-                        Console.Write("ID: ");
-                        int id = int.Parse(Console.ReadLine() ?? "0");
                         Console.Write("Nome: ");
                         string nome = Console.ReadLine() ?? "Produto Sem Nome";
                         Console.Write("Preço: ");
@@ -129,13 +185,15 @@ namespace ControleDeLoja
                         {
                             Console.Write("Meses de Garantia: ");
                             int gar = int.Parse(Console.ReadLine() ?? "0");
-                            sistema.Adicionar(new Eletronico(id, nome, preco, gar));
+                            sistema.Adicionar(new Eletronico(0, nome, preco, gar));
+                            Console.WriteLine("Produto cadastrado!");
                         }
                         else if (tipo == 2)
                         {
                             Console.Write("Tamanho (P/M/G): ");
                             string tam = Console.ReadLine() ?? "M";
-                            sistema.Adicionar(new Vestuario(id, nome, preco, tam));
+                            sistema.Adicionar(new Vestuario(0, nome, preco, tam));
+                            Console.WriteLine("Produto cadastrado!");
                         }
                     }
                     else if (opcao == 2)
@@ -158,6 +216,7 @@ namespace ControleDeLoja
                                 if (prod is IDesconto prodComDesconto)
                                 {
                                     prodComDesconto.AplicarDesconto(desc);
+                                    sistema.SalvarDados();
                                     Console.WriteLine("Desconto aplicado com sucesso!");
                                 }
                                 else

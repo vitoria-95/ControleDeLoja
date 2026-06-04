@@ -1,0 +1,26 @@
+{
+  "ProximoId": 4,
+  "Produtos": [
+    {
+      "$type": "eletronico",
+      "MesesGarantia": 12,
+      "Id": 1,
+      "Nome": "Notebook Dell",
+      "Preco": 3150
+    },
+    {
+      "$type": "vestuario",
+      "Tamanho": "M",
+      "Id": 2,
+      "Nome": "Camisa Algod\u00E3o",
+      "Preco": 79.9
+    },
+    {
+      "$type": "eletronico",
+      "MesesGarantia": 36,
+      "Id": 3,
+      "Nome": "Teclado Gamer",
+      "Preco": 450
+    }
+  ]
+}
